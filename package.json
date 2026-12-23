@@ -1,0 +1,18 @@
+{
+  "name": "nexus-launcher",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "test": "npm run build && node --test \"dist/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "prettier": "3.7.4",
+    "typescript": "5.9.3"
+  }
+}
