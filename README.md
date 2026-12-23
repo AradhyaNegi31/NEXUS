@@ -2,55 +2,69 @@
 
 **A local-first voice assistant for Windows · In development**
 
-> “Hey Nexus, open Spotify and play Believer by Imagine Dragons.”
+> “Hey Nexus, open Visual Studio Code.”
 
-I want to say that once, keep working in another window, and hear the song start. The first challenge is understanding that the sentence asks for a song, even though it starts with “open Spotify.”
+This public release takes a typed request, finds the corresponding Windows Start menu entry and explains the match. You can preview the result before asking Windows to open anything. The project is being published in stages. The desktop interface and microphone are still part of the local prototype.
 
-I'm publishing the local prototype in stages. This first release covers **command parsing**. It takes text and prints the action NEXUS would take. It runs offline without a microphone, an API key, or a Spotify account.
+## Try the Windows launcher
 
-## Try it
+Use Node.js 22 or newer on Windows with Windows PowerShell and Get-StartApps. Run these commands from the repository root. No npm install or API key is needed.
 
-From the repository root, use Node.js 22 or later. No packages to install.
+**Preview an app lookup**
 
 ```sh
-node demo.mjs "Hey Nexus, open Spotify and play Believer by Imagine Dragons"
+node apps.mjs "Hey Nexus, open Calculator"
 ```
+
+On a machine with a Calculator entry, the result looks like this.
 
 ```json
 {
-  "action": "play",
-  "query": "Believer by Imagine Dragons"
+  "status": "matched",
+  "name": "Calculator",
+  "reason": "exact"
 }
 ```
 
-| Try saying this in text | What the parser returns |
-| --- | --- |
-| Hey Nexus, open Spot Ify! | Open Spotify |
-| Spotify kholo | Open Spotify |
-| Please launch V S Code | Open VS Code |
-| Play Yellow on Spotify | Search for Yellow |
-| What is Spotify? | Unknown |
-
-## How it works
-
-[commands.mjs](commands.mjs) handles common transcription variants, app aliases, and a few Hindi and Hinglish phrases. [parser.mjs](parser.mjs) checks for music requests first so the song title survives a combined command. If neither pattern matches, it returns `unknown`.
-
-An app name is a candidate for lookup. It can contain arbitrary input. The demo only prints JSON. A Windows launcher must check the name against installed apps before opening anything.
-
-## Run the tests
+**Request a launch**
 
 ```sh
+node apps.mjs --launch "Open Calculator"
+```
+
+Only a unique match can launch. A requested result means Explorer accepted a process start request. It does not verify that a window appeared.
+
+| Input | How NEXUS handles it |
+| --- | --- |
+| Open Calculator | Looks for an exact normalized name first |
+| VS Code kholo | Tries the Visual Studio Code alias |
+| Open Studio | Returns choices if multiple app names share that word |
+| Open ../Code | Rejects a path as an app name |
+| Open Spotify and play Yellow | Returns the music intent without launching anything |
+
+## How the pieces fit
+
+1. [Parser](parser.mjs) handles music requests before app names, including common transcription variants and a few Hindi and Hinglish phrases.
+2. [Discovery](windows/discover.mjs) runs a fixed local PowerShell query. [Catalog parsing](windows/catalog.mjs) filters malformed and maintenance entries. Repeated calls to the same [runner](runner.mjs) share results for three minutes.
+3. [Resolution](windows/resolve.mjs) prefers exact names, then aliases, then whole words. For an ambiguous result, repeat the command with the full Start menu name. Missing apps may lack a Start menu entry or use another language.
+4. [Launch](windows/launch.mjs) passes the matched catalog ID to Windows Explorer. The command text never becomes a shell command.
+
+## Test without opening apps
+
+The original text demo and the test suite run without Windows. The launcher tests use simulated app entries and a substitute for Explorer.
+
+```sh
+node demo.mjs "Hey Nexus, open Spotify and play Believer by Imagine Dragons"
 node --test
 ```
 
-The [test cases](parser.test.mjs) cover combined requests, punctuation, spacing, alternate spellings, and input the parser should ignore.
-
 ## Public roadmap
 
-- [x] Parse typed commands and test the results
-- [ ] Match names against the Windows app catalog and handle ambiguous matches
-- [ ] Add local speech transcription and measure response time
-- [ ] Add opt-in “Hey Nexus” listening and spoken replies
-- [ ] Connect Spotify and verify which track actually starts playing
+- [x] Parse text commands and separate music requests from app launches
+- [x] Discover Windows apps, explain matches and support explicit launches
+- [ ] Add local speech transcription and measure first-request latency
+- [ ] Add opt-in wake listening and spoken replies
+- [ ] Connect Spotify and verify the selected track
+- [ ] Publish the desktop dashboard and command bar
 
-The next milestone is a Windows app lookup that can explain why a name matched, ask when two apps share a name, and leave the desktop alone when there is no match.
+The next milestone is to feed locally transcribed audio into the same parser and compare cold and warm recognition times.
